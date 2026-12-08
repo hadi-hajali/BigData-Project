@@ -1,0 +1,15 @@
+.git
+.env
+target
+**/target
+project/project
+.idea
+.bsp
+.metals
+.bloop
+*.iml
+work
+outputs
+*.pdf
+*.mp4
+*.log

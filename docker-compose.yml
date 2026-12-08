@@ -1,0 +1,207 @@
+name: smart-iot-monitoring
+
+x-app-image: &app-image
+  image: smart-iot-monitoring:local
+  build:
+    context: .
+    dockerfile: Dockerfile
+
+services:
+  kafka:
+    image: apache/kafka:3.9.1
+    hostname: kafka
+    environment:
+      CLUSTER_ID: MkU3OEVBNTcwNTJENDM2Qk
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093,HOST://:29092
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,HOST://localhost:29092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,HOST:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_NUM_PARTITIONS: 3
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+    ports:
+      - "29092:29092"
+    volumes:
+      - kafka-data:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list >/dev/null 2>&1"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+      start_period: 25s
+    restart: unless-stopped
+
+  mongodb:
+    image: mongo:7.0.16
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_USER:-iot}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_PASSWORD:-iotpass}
+    ports:
+      - "27018:27017"
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: ["CMD-SHELL", "mongosh --quiet --eval 'db.adminCommand({ping:1}).ok' | grep 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+      start_period: 15s
+    restart: unless-stopped
+
+  spark-master:
+    image: apache/spark:3.5.6-scala2.12-java17-python3-ubuntu
+    hostname: spark-master
+    command: ["/opt/spark/bin/spark-class", "org.apache.spark.deploy.master.Master", "--host", "spark-master"]
+    environment:
+      SPARK_NO_DAEMONIZE: "true"
+    ports:
+      - "7077:7077"
+      - "8081:8080"
+    restart: unless-stopped
+  checkpoint-init:
+    <<: *app-image
+    user: root
+    entrypoint: ["/bin/sh", "-c"]
+    command: ["mkdir -p /checkpoints && chown -R spark /checkpoints"]
+    volumes:
+      - spark-checkpoints:/checkpoints
+    restart: "no"
+  spark-worker:
+    image: apache/spark:3.5.6-scala2.12-java17-python3-ubuntu
+    hostname: spark-worker
+    command: ["/opt/spark/bin/spark-class", "org.apache.spark.deploy.worker.Worker", "spark://spark-master:7077"]
+    environment:
+       SPARK_WORKER_CORES: ${SPARK_WORKER_CORES:-2}
+       SPARK_WORKER_MEMORY: ${SPARK_WORKER_MEMORY:-2g}
+       SPARK_NO_DAEMONIZE: "true"
+    volumes:
+       - spark-checkpoints:/checkpoints
+    depends_on:
+      spark-master:
+        condition: service_started
+      checkpoint-init:
+        condition: service_completed_successfully
+    ports:
+      - "8082:8081"
+    restart: unless-stopped
+
+  simulator:
+    <<: *app-image
+    entrypoint: ["java", "-cp", "/opt/smart-iot/app.jar", "edu.najah.iot.SensorSimulator"]
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      KAFKA_TOPIC: sensor-readings
+      EVENTS_PER_SECOND: ${EVENTS_PER_SECOND:-20}
+      DUPLICATE_PERCENT: ${DUPLICATE_PERCENT:-4}
+      SPIKE_PERCENT: ${SPIKE_PERCENT:-3}
+      SIMULATOR_SEED: ${SIMULATOR_SEED:-20261126}
+    depends_on:
+      kafka:
+        condition: service_healthy
+    restart: unless-stopped
+
+  stream-processor:
+    <<: *app-image
+    entrypoint: [ "/opt/spark/bin/spark-submit" ]
+    command:
+      - "--master"
+      - "spark://spark-master:7077"
+      - "--deploy-mode"
+      - "client"
+      - "--conf"
+      - "spark.driver.host=stream-processor"
+      - "--conf"
+      - "spark.driver.bindAddress=0.0.0.0"
+      - "--conf"
+      - "spark.driver.port=37671"
+      - "--conf"
+      - "spark.blockManager.port=37672"
+      - "--conf"
+      - "spark.jars.ivy=/tmp/.ivy2"
+      - "--packages"
+      - "org.apache.spark:spark-sql-kafka-0-10_2.12:3.5.6,org.mongodb.spark:mongo-spark-connector_2.12:10.7.0"
+      - "--class"
+      - "edu.najah.iot.StreamJob"
+      - "/opt/smart-iot/app.jar"
+    ports:
+      - "127.0.0.1:4040:4040"
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      KAFKA_TOPIC: sensor-readings
+      MONGO_URI: mongodb://${MONGO_USER:-iot}:${MONGO_PASSWORD:-iotpass}@mongodb:27017/?authSource=admin
+      MONGO_DATABASE: smart_iot
+      CHECKPOINT_ROOT: /checkpoints
+      WATERMARK_DELAY: ${WATERMARK_DELAY:-2 minutes}
+      TEMPERATURE_THRESHOLD_C: ${TEMPERATURE_THRESHOLD_C:-30.0}
+      MAX_OFFSETS_PER_TRIGGER: ${MAX_OFFSETS_PER_TRIGGER:-5000}
+      SPARK_SHUFFLE_PARTITIONS: ${SPARK_SHUFFLE_PARTITIONS:-6}
+      SPARK_LOG_LEVEL: WARN
+    volumes:
+      - spark-checkpoints:/checkpoints
+    depends_on:
+      kafka:
+        condition: service_healthy
+      mongodb:
+        condition: service_healthy
+      spark-master:
+        condition: service_started
+      spark-worker:
+        condition: service_started
+    restart: on-failure
+
+  batch-analytics:
+    <<: *app-image
+    entrypoint: [ "/bin/bash", "-lc" ]
+    command:
+      - |
+        while true; do
+          /opt/spark/bin/spark-submit \
+            --master "local[2]" \
+            --deploy-mode client \
+            --conf spark.jars.ivy=/tmp/.ivy2 \
+            --packages org.mongodb.spark:mongo-spark-connector_2.12:10.7.0 \
+            --class edu.najah.iot.BatchAnalytics \
+            /opt/smart-iot/app.jar
+          sleep 300
+        done
+    environment:
+      MONGO_URI: mongodb://${MONGO_USER:-iot}:${MONGO_PASSWORD:-iotpass}@mongodb:27017/?authSource=admin
+      MONGO_DATABASE: smart_iot
+      TEMPERATURE_THRESHOLD_C: ${TEMPERATURE_THRESHOLD_C:-30.0}
+      SPARK_LOG_LEVEL: WARN
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      spark-master:
+        condition: service_started
+      spark-worker:
+        condition: service_started
+      stream-processor:
+        condition: service_started
+    restart: unless-stopped
+
+  dashboard:
+    <<: *app-image
+    entrypoint: ["java", "-cp", "/opt/smart-iot/app.jar", "edu.najah.iot.DashboardServer"]
+    environment:
+      MONGO_URI: mongodb://${MONGO_USER:-iot}:${MONGO_PASSWORD:-iotpass}@mongodb:27017/?authSource=admin
+      MONGO_DATABASE: smart_iot
+      DASHBOARD_PORT: 8080
+    ports:
+      - "8080:8080"
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  kafka-data:
+  mongo-data:
+  spark-checkpoints:

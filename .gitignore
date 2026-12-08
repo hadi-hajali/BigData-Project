@@ -1,0 +1,12 @@
+.env
+target/
+project/target/
+project/project/
+.presentation-build/
+logs/
+*.log
+.idea/
+.bsp/
+.metals/
+.bloop/
+*.iml
