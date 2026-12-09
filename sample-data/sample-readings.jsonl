@@ -1,0 +1,8 @@
+{"eventId":"sample-0001","sensorId":1,"roomId":"LAB-1","temperatureC":22.4,"humidityPct":48.7,"eventTime":"2026-11-26T10:00:00Z","sequence":1}
+{"eventId":"sample-0002","sensorId":2,"roomId":"LAB-1","temperatureC":23.1,"humidityPct":46.2,"eventTime":"2026-11-26T10:00:01Z","sequence":2}
+{"eventId":"sample-0003","sensorId":26,"roomId":"LAB-2","temperatureC":24.6,"humidityPct":51.8,"eventTime":"2026-11-26T10:00:03Z","sequence":3}
+{"eventId":"sample-0004","sensorId":51,"roomId":"LAB-3","temperatureC":31.4,"humidityPct":43.2,"eventTime":"2026-11-26T10:00:05Z","sequence":4}
+{"eventId":"sample-0004","sensorId":51,"roomId":"LAB-3","temperatureC":31.4,"humidityPct":43.2,"eventTime":"2026-11-26T10:00:05Z","sequence":5}
+{"eventId":"sample-0005","sensorId":76,"roomId":"LAB-4","temperatureC":21.7,"humidityPct":62.1,"eventTime":"2026-11-26T10:00:09Z","sequence":6}
+{"eventId":"sample-0006","sensorId":7,"roomId":"LAB-1","temperatureC":25.0,"humidityPct":55.0,"eventTime":"2026-11-26T10:00:12Z","sequence":7}
+{"eventId":"sample-0007","sensorId":44,"roomId":"LAB-2","temperatureC":29.3,"humidityPct":39.4,"eventTime":"2026-11-26T10:00:16Z","sequence":8}
