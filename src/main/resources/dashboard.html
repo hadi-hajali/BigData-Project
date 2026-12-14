@@ -1,0 +1,551 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Smart IoT Lab Monitor</title>
+<style>
+:root{
+  --bg:#0a1120;--bg2:#0e1830;--card:#111c33;--card2:#15233f;--line:#22345a;
+  --text:#e8eef9;--muted:#8da2c3;--accent:#38bdf8;--violet:#a78bfa;
+  --ok:#22c55e;--warn:#f59e0b;--bad:#ef4444;
+}
+:root{color-scheme:dark}
+*{box-sizing:border-box;scrollbar-color:#2c4372 transparent}
+html,body{margin:0}
+body{
+  background:radial-gradient(1200px 600px at 10% -10%,#16305f55,transparent 60%),
+             radial-gradient(900px 500px at 100% 0%,#4c1d9533,transparent 55%),var(--bg);
+  color:var(--text);font:14px/1.5 "Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;min-height:100vh;
+}
+.wrap{max-width:1280px;margin:0 auto;padding:22px 24px 40px}
+header{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:18px}
+.brand{display:flex;align-items:center;gap:14px}
+.logo{width:46px;height:46px;border-radius:14px;display:grid;place-items:center;font-size:24px;
+  background:linear-gradient(135deg,#0ea5e9,#6366f1);box-shadow:0 8px 24px #0ea5e944}
+h1{font-size:22px;margin:0;letter-spacing:.2px}
+.sub{color:var(--muted);font-size:12.5px}
+.hright{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.pill{display:inline-flex;align-items:center;gap:8px;padding:7px 14px;border-radius:999px;font-weight:700;font-size:12px;
+  letter-spacing:.06em;border:1px solid var(--line);background:var(--card)}
+.pill .d{width:9px;height:9px;border-radius:50%;background:var(--muted)}
+.pill.live{color:#86efac;border-color:#22c55e55}.pill.live .d{background:var(--ok);animation:pulse 1.6s infinite}
+.pill.slow{color:#fcd34d;border-color:#f59e0b55}.pill.slow .d{background:var(--warn)}
+.pill.off{color:#fca5a5;border-color:#ef444455}.pill.off .d{background:var(--bad)}
+.pill.demo{color:#c4b5fd;border-color:#a78bfa55}
+@keyframes pulse{0%{box-shadow:0 0 0 0 #22c55e88}70%{box-shadow:0 0 0 9px #22c55e00}100%{box-shadow:0 0 0 0 #22c55e00}}
+.clock{color:var(--muted);font-variant-numeric:tabular-nums;font-size:13px}
+
+.card{background:linear-gradient(180deg,var(--card2),var(--card));border:1px solid var(--line);border-radius:16px;padding:16px 18px;
+  box-shadow:0 8px 28px #00000033}
+.card h2{margin:0 0 4px;font-size:15px;letter-spacing:.2px}
+.card .hint{color:var(--muted);font-size:12px;margin-bottom:12px}
+.section-title{display:flex;align-items:baseline;gap:10px;margin:26px 2px 10px}
+.section-title h3{margin:0;font-size:12px;text-transform:uppercase;letter-spacing:.16em;color:var(--accent)}
+.section-title span{color:var(--muted);font-size:12px}
+
+/* pipeline */
+.pipe{display:flex;align-items:stretch;gap:0;overflow:auto;padding:4px 0}
+.node{flex:1;min-width:150px;background:linear-gradient(180deg,var(--card2),var(--card));border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.node .n{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.1em}
+.node .t{font-weight:700;margin:2px 0}
+.node .v{font-size:12px;color:#b8c7e0}
+.node .v b{color:var(--text);font-size:15px;font-variant-numeric:tabular-nums}
+.link{flex:0 0 42px;position:relative;align-self:center;height:2px;margin:0 2px;
+  background:repeating-linear-gradient(90deg,var(--accent) 0 6px,transparent 6px 12px);background-size:24px 2px;animation:flow 1s linear infinite;opacity:.85}
+.link::after{content:"";position:absolute;right:-2px;top:-4px;border-left:7px solid var(--accent);border-top:5px solid transparent;border-bottom:5px solid transparent}
+.pipe.stalled .link{animation:none;opacity:.25}
+@keyframes flow{to{background-position:24px 0}}
+
+/* kpis */
+.kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:14px}
+.kpi .l{color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.1em;font-weight:700}
+.kpi .v{font-size:30px;font-weight:800;margin-top:2px;font-variant-numeric:tabular-nums}
+.kpi .v small{font-size:15px;color:var(--muted);font-weight:600;margin-left:2px}
+.kpi .s{color:var(--muted);font-size:12px}
+
+/* rooms */
+.rooms{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.room{border-top:3px solid var(--c);position:relative;overflow:hidden}
+.room.alert{box-shadow:0 0 0 1px #ef444477,0 8px 28px #ef444422}
+.room .rh{display:flex;align-items:center;justify-content:space-between}
+.room .rn{font-weight:800;letter-spacing:.04em}
+.chip{font-size:10.5px;font-weight:800;letter-spacing:.08em;padding:3px 9px;border-radius:999px}
+.chip.ok{background:#22c55e22;color:#86efac}.chip.warn{background:#f59e0b22;color:#fcd34d}.chip.bad{background:#ef444426;color:#fca5a5}
+.room .rt{font-size:40px;font-weight:800;margin:6px 0 0;font-variant-numeric:tabular-nums}
+.room .rt small{font-size:17px;color:var(--muted);margin-left:2px}
+.room .rm{display:flex;justify-content:space-between;gap:8px;color:var(--muted);font-size:12px;margin-top:8px}
+.room .rm b{color:var(--text)}
+.room svg{display:block;width:100%;height:46px;margin-top:4px}
+
+/* charts */
+.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.chart{position:relative;min-height:250px}
+.chart svg{display:block;width:100%}
+.gl{stroke:#26395f;stroke-width:1}
+.ax{fill:#7d92b5;font-size:11px}
+.th{stroke:#ef4444;stroke-width:1.4;stroke-dasharray:5 4}
+.thl{fill:#fca5a5;font-size:11px;font-weight:700}
+.guide{stroke:#8da2c3;stroke-width:1;stroke-dasharray:3 3}
+.legend{display:flex;gap:14px;flex-wrap:wrap;margin:0 0 6px;color:#b8c7e0;font-size:12px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.tip{position:absolute;top:8px;pointer-events:none;background:#0b1327ee;border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:12px;
+  min-width:150px;box-shadow:0 8px 24px #00000066;z-index:3}
+.tip .tt{color:var(--muted);margin-bottom:3px;font-size:11px}
+.tip i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px}
+.empty{color:var(--muted);padding:46px 0;text-align:center}
+
+/* lists / tables */
+.feed{display:flex;flex-direction:column;gap:8px;max-height:380px;overflow:auto}
+.alertrow{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:12px;background:#0d1730;border:1px solid var(--line)}
+.alertrow.critical{border-color:#ef444466;background:linear-gradient(90deg,#ef44441c,#0d1730 60%)}
+.alertrow .tmp{font-weight:800;font-size:18px;min-width:62px;font-variant-numeric:tabular-nums}
+.alertrow .w{flex:1;min-width:0}
+.alertrow .w b{display:block}
+.alertrow .w span{color:var(--muted);font-size:12px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{color:var(--muted);font-size:10.5px;text-transform:uppercase;letter-spacing:.09em;text-align:left;padding:7px 8px;border-bottom:1px solid var(--line)}
+td{padding:8px;border-bottom:1px solid #1a2a4a;font-variant-numeric:tabular-nums;white-space:nowrap}
+tr:last-child td{border-bottom:0}
+.dotc{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:7px}
+.tag{font-size:10.5px;font-weight:800;padding:2px 8px;border-radius:999px}
+.tag.ok{background:#22c55e22;color:#86efac}.tag.bad{background:#ef444426;color:#fca5a5}
+.tablewrap{overflow:auto;max-height:380px}
+
+/* bloom */
+.bloomgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.big{font-size:30px;font-weight:800;font-variant-numeric:tabular-nums}
+.big small{font-size:14px;color:var(--muted);font-weight:600}
+.lbl{color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.1em;font-weight:700;margin-bottom:4px}
+.bar{height:9px;border-radius:99px;background:#0b1429;border:1px solid #1d2e50;overflow:hidden;margin:9px 0 6px}
+.bar>i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#0ea5e9,#6366f1);min-width:2px}
+.bar.warn>i{background:linear-gradient(90deg,#f59e0b,#ef4444)}
+.bar.green>i{background:linear-gradient(90deg,#22c55e,#14b8a6)}
+.tiny{color:var(--muted);font-size:12px}
+.cmp{display:flex;align-items:center;gap:8px;margin:5px 0;font-size:12px;color:#b8c7e0}
+.cmp .cl{width:74px;flex:none}
+.cmp .bar{flex:1;margin:0}
+.cmp .cv{width:76px;text-align:right;flex:none;font-variant-numeric:tabular-nums;color:var(--text)}
+.bloomrow{display:grid;grid-template-columns:1.6fr 1fr;gap:14px;margin-top:14px}
+.statlist{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.stat{background:#0d1730;border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.stat b{display:block;font-size:19px;font-variant-numeric:tabular-nums}
+.stat span{color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.08em}
+
+/* batch */
+.batchgrid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.rb{display:flex;align-items:center;gap:10px;margin:9px 0}
+.rb .nm{width:62px;font-weight:700;font-size:12.5px}
+.rb .tr{flex:1;height:14px;border-radius:99px;background:#0b1429;border:1px solid #1d2e50;position:relative}
+.rb .fl{height:100%;border-radius:99px}
+.rb .mx{position:absolute;top:-3px;width:3px;height:20px;border-radius:2px;background:#fff9}
+.rb .vv{width:170px;white-space:nowrap;text-align:right;font-size:12px;color:#b8c7e0;font-variant-numeric:tabular-nums}
+.heat td,.heat th{text-align:center}
+.heat td.c{border-radius:8px;font-weight:700}
+.heat td:first-child,.heat th:first-child{text-align:left}
+footer{margin-top:26px;color:var(--muted);font-size:12px;text-align:center}
+.fade{animation:fade .5s ease}
+@keyframes fade{from{opacity:.35;transform:translateY(3px)}to{opacity:1;transform:none}}
+
+@media(max-width:1060px){.kpis{grid-template-columns:repeat(3,1fr)}.rooms,.bloomgrid{grid-template-columns:repeat(2,1fr)}.two,.batchgrid,.bloomrow{grid-template-columns:1fr}}
+@media(max-width:620px){.wrap{padding:14px}.kpis,.rooms,.bloomgrid{grid-template-columns:1fr 1fr}.statlist{grid-template-columns:1fr}h1{font-size:18px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <div class="logo">🌡️</div>
+      <div>
+        <h1>Smart IoT Lab Monitor</h1>
+        <div class="sub">Big Data Engineering · Fall 2026 · An-Najah National University</div>
+      </div>
+    </div>
+    <div class="hright">
+      <span class="clock" id="clock"></span>
+      <span class="pill" id="live"><span class="d"></span><span id="livetxt">CONNECTING…</span></span>
+    </div>
+  </header>
+
+  <div class="section-title"><h3>Pipeline</h3><span>live counters from each stage</span></div>
+  <div class="pipe" id="pipe"></div>
+
+  <div class="section-title"><h3>Overview</h3><span>across all laboratories</span></div>
+  <div class="kpis" id="kpis"></div>
+
+  <div class="section-title"><h3>Laboratories</h3><span>Spark event-time windows, last ~2 minutes</span></div>
+  <div class="rooms" id="rooms"></div>
+
+  <div class="section-title"><h3>Trends</h3><span>one-minute tumbling windows per room</span></div>
+  <div class="two">
+    <div class="card"><h2>Average temperature</h2><div class="hint">Dashed red line = alert threshold</div><div class="legend" id="lg1"></div><div class="chart" id="chT"></div></div>
+    <div class="card"><h2>Average humidity</h2><div class="hint">Relative humidity per room</div><div class="legend" id="lg2"></div><div class="chart" id="chH"></div></div>
+  </div>
+
+  <div class="section-title"><h3>Operations</h3><span>alerts and latest readings</span></div>
+  <div class="two">
+    <div class="card"><h2>Temperature alerts</h2><div class="hint" id="alertHint"></div><div class="feed" id="alerts"></div></div>
+    <div class="card"><h2>Latest readings</h2><div class="hint">Most recent unique events stored in MongoDB</div><div class="tablewrap" id="recent"></div></div>
+  </div>
+
+  <div class="section-title"><h3>Bloom filter</h3><span>duplicate pre-screen, verified against the exact MongoDB key</span></div>
+  <div class="bloomgrid" id="bloomTop"></div>
+  <div class="bloomrow">
+    <div class="card"><h2>Exact MongoDB lookups per micro-batch</h2><div class="hint">Without Bloom every event needs a lookup; with Bloom only possible matches do</div><div class="legend" id="lgB"></div><div class="chart" id="chB" style="min-height:230px"></div></div>
+    <div class="card"><h2>Latest micro-batch</h2><div class="hint" id="bHint"></div><div class="statlist" id="bStats"></div></div>
+  </div>
+
+  <div class="section-title"><h3>Spark SQL batch analytics</h3><span id="batchMeta">scheduled job over the stored events</span></div>
+  <div class="batchgrid">
+    <div class="card"><h2>Room summary</h2><div class="hint">Average temperature (bar) and maximum (white marker)</div><div id="roomSum"></div></div>
+    <div class="card"><h2>Hourly average temperature</h2><div class="hint">Room × hour, colored by temperature</div><div class="tablewrap" id="hourly"></div></div>
+  </div>
+
+  <footer id="foot"></footer>
+</div>
+
+<script>
+const DEMO = location.protocol === 'file:' || /[?&]demo=1/.test(location.search);
+const PALETTE = ['#38bdf8','#a78bfa','#34d399','#fbbf24','#f472b6','#fb923c'];
+const $ = s => document.querySelector(s);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt = (n, d = 1) => Number(n).toLocaleString('en-US', {minimumFractionDigits: d, maximumFractionDigits: d});
+const int = n => Number(n).toLocaleString('en-US', {maximumFractionDigits: 0});
+const kb = b => b >= 1048576 ? fmt(b / 1048576, 2) + ' MB' : b >= 1024 ? fmt(b / 1024, 1) + ' KB' : int(b) + ' B';
+const hhmm = t => new Date(t).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit', hour12: false});
+const hhmmss = t => new Date(t).toLocaleTimeString([], {hour12: false});
+const ago = (iso, ref) => {
+  if (!iso) return '—';
+  const s = Math.max(0, (new Date(ref || Date.now()) - new Date(iso)) / 1000);
+  if (s < 60) return Math.round(s) + 's ago';
+  if (s < 3600) return Math.round(s / 60) + 'm ago';
+  if (s < 86400) return Math.round(s / 3600) + 'h ago';
+  return Math.round(s / 86400) + 'd ago';
+};
+
+let data = null, failing = false;
+let roomNames = [];
+const colorOf = r => PALETTE[Math.max(0, roomNames.indexOf(r)) % PALETTE.length];
+
+async function fetchData() {
+  if (DEMO) return demoData();
+  const r = await fetch('/api/data', {cache: 'no-store'});
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  return r.json();
+}
+async function tick() {
+  try { data = await fetchData(); failing = false; render(); }
+  catch (e) { failing = true; renderLive(); }
+}
+setInterval(tick, 3000); tick();
+setInterval(() => { $('#clock').textContent = new Date().toLocaleString([], {hour12: false}); }, 1000);
+window.addEventListener('resize', () => { if (data) renderCharts(); });
+
+function render() {
+  roomNames = (data.rooms || []).map(r => r.roomId);
+  renderLive(); renderPipeline(); renderKpis(); renderRooms(); renderCharts();
+  renderAlerts(); renderRecent(); renderBloom(); renderBatch();
+  $('#foot').textContent = 'Auto-refresh every 3 s · Kafka → Spark Structured Streaming (watermark 2 min, exact dedup) → MongoDB → Spark SQL batch · ' +
+    (DEMO ? 'DEMO DATA (not connected to the pipeline)' : 'connected to MongoDB collections: sensor_events, sensor_aggregates, sensor_alerts, bloom_*, batch_insights');
+}
+
+function lastEventAge() {
+  if (!data || !data.rate || !data.rate.lastEventAt) return null;
+  return (new Date(data.serverTime) - new Date(data.rate.lastEventAt)) / 1000;
+}
+function renderLive() {
+  const el = $('#live'), tx = $('#livetxt');
+  if (failing) { el.className = 'pill off'; tx.textContent = 'OFFLINE'; return; }
+  if (DEMO) { el.className = 'pill demo'; tx.textContent = 'DEMO MODE'; return; }
+  const a = lastEventAge();
+  if (a == null) { el.className = 'pill slow'; tx.textContent = 'WAITING FOR DATA'; }
+  else if (a < 20) { el.className = 'pill live'; tx.textContent = 'LIVE · ' + Math.round(a) + 's AGO'; }
+  else if (a < 90) { el.className = 'pill slow'; tx.textContent = 'DELAYED · ' + Math.round(a) + 's'; }
+  else { el.className = 'pill off'; tx.textContent = 'NO NEW DATA · ' + Math.round(a / 60) + 'm'; }
+}
+
+function renderPipeline() {
+  const d = data, a = lastEventAge();
+  const stalled = !DEMO && (a == null || a > 90);
+  const node = (n, t, v) => `<div class="node"><div class="n">${n}</div><div class="t">${t}</div><div class="v">${v}</div></div>`;
+  $('#pipe').className = 'pipe' + (stalled ? ' stalled' : '');
+  $('#pipe').innerHTML =
+    node('1 · Source', 'Scala simulator', `<b>${fmt(d.rate.eventsPerSecond, 1)}</b> events/s · 100 sensors`) + '<div class="link"></div>' +
+    node('2 · Broker', 'Kafka', 'topic <b>sensor-readings</b> · 3 partitions') + '<div class="link"></div>' +
+    node('3 · Streaming', 'Spark Structured Streaming', `<b>${int(d.totals.windows)}</b> room windows · watermark 2 min`) + '<div class="link"></div>' +
+    node('4 · Storage', 'MongoDB', `<b>${int(d.totals.events)}</b> events · <b>${int(d.totals.alerts)}</b> alerts`) + '<div class="link"></div>' +
+    node('5 · Batch + UI', 'Spark SQL · Dashboard', `<b>${int(d.totals.batchInsights)}</b> batch insights`);
+}
+
+function weighted(rooms, key) {
+  const n = rooms.reduce((s, r) => s + r.readings, 0);
+  return n ? rooms.reduce((s, r) => s + r[key] * r.readings, 0) / n : null;
+}
+function renderKpis() {
+  const d = data, rooms = d.rooms || [];
+  const t = weighted(rooms, 'avgTemperatureC'), h = weighted(rooms, 'avgHumidityPct');
+  const hot = rooms.slice().sort((a, b) => b.avgTemperatureC - a.avgTemperatureC)[0];
+  const k = (l, v, s) => `<div class="card kpi fade"><div class="l">${l}</div><div class="v">${v}</div><div class="s">${s}</div></div>`;
+  $('#kpis').innerHTML =
+    k('Stored readings', int(d.totals.events), 'unique event IDs in MongoDB') +
+    k('Throughput', fmt(d.rate.eventsPerSecond, 1) + '<small>ev/s</small>', 'stored during the last 60 s') +
+    k('Mean temperature', t == null ? '—' : fmt(t) + '<small>°C</small>', hot ? 'warmest: ' + esc(hot.roomId) + ' ' + fmt(hot.avgTemperatureC) + '°C' : 'waiting for windows') +
+    k('Mean humidity', h == null ? '—' : fmt(h) + '<small>%</small>', 'weighted by reading count') +
+    k('Alerts', int(d.totals.alertsLast10m) + '<small>/ 10 min</small>', int(d.totals.alerts) + ' total · threshold ' + fmt(d.threshold) + '°C');
+}
+
+function roomStatus(r, th) {
+  if (r.avgTemperatureC >= th) return ['bad', 'ALERT'];
+  if (r.maxTemperatureC >= th || r.avgTemperatureC >= th - 3) return ['warn', 'SPIKES'];
+  return ['ok', 'NORMAL'];
+}
+function spark(points, color, th) {
+  if (!points.length) return '';
+  const W = 260, H = 46, vals = points.map(p => p.avg);
+  const lo = Math.min(...vals, th - 8), hi = Math.max(...vals, th + 1);
+  const X = i => points.length === 1 ? W / 2 : 4 + (W - 8) * i / (points.length - 1);
+  const Y = v => 4 + (H - 8) * (1 - (v - lo) / (hi - lo));
+  const pts = points.map((p, i) => X(i).toFixed(1) + ',' + Y(p.avg).toFixed(1)).join(' ');
+  const last = points[points.length - 1];
+  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><line x1="0" x2="${W}" y1="${Y(th)}" y2="${Y(th)}" stroke="#ef4444" stroke-opacity=".45" stroke-dasharray="4 4"/>
+    <polyline fill="none" stroke="${color}" stroke-width="2" stroke-linejoin="round" points="${pts}"/>
+    <circle cx="${X(points.length - 1)}" cy="${Y(last.avg)}" r="3.2" fill="${color}"/></svg>`;
+}
+function renderRooms() {
+  const rooms = data.rooms || [], th = data.threshold;
+  if (!rooms.length) { $('#rooms').innerHTML = '<div class="card empty" style="grid-column:1/-1">Waiting for the first completed event-time window…</div>'; return; }
+  $('#rooms').innerHTML = rooms.map(r => {
+    const [cls, txt] = roomStatus(r, th), c = colorOf(r.roomId);
+    return `<div class="card room fade ${cls === 'bad' ? 'alert' : ''}" style="--c:${c}">
+      <div class="rh"><span class="rn">${esc(r.roomId)}</span><span class="chip ${cls}">${txt}</span></div>
+      <div class="rt">${fmt(r.avgTemperatureC)}<small>°C</small></div>
+      ${spark(r.series.slice(-24), c, th)}
+      <div class="rm"><span>max <b>${fmt(r.maxTemperatureC)}°</b></span><span>humidity <b>${fmt(r.avgHumidityPct, 0)}%</b></span><span>n <b>${int(r.readings)}</b></span></div>
+    </div>`;
+  }).join('');
+}
+
+function lineChart(host, o) {
+  const W = Math.max(320, host.clientWidth || 640), H = o.height || 250, pl = 44, pr = 14, pt = 12, pb = 26;
+  const pts = o.series.flatMap(s => s.points);
+  if (!pts.length) { host.innerHTML = '<div class="empty">Waiting for the first completed window…</div>'; return; }
+  const t0 = Math.min(...pts.map(p => p.t)), t1 = Math.max(...pts.map(p => p.t));
+  let lo = Math.min(o.min, Math.floor(Math.min(...pts.map(p => p.v)) - 0.5));
+  let hi = Math.max(o.max, Math.ceil(Math.max(...pts.map(p => p.v)) + 0.5));
+  if (o.threshold != null) hi = Math.max(hi, o.threshold + 1.5);
+  const rough = (hi - lo) / 4, step = [1, 2, 5, 10, 20].find(x => x >= rough) || 20;
+  lo = Math.floor(lo / step) * step; hi = Math.ceil(hi / step) * step;
+  const X = t => pl + (W - pl - pr) * (t1 === t0 ? 0.5 : (t - t0) / (t1 - t0));
+  const Y = v => pt + (H - pt - pb) * (1 - (v - lo) / (hi - lo));
+  let g = '';
+  for (let i = 0; i <= 4; i++) {
+    const v = lo + (hi - lo) * i / 4, y = Y(v);
+    g += `<line class="gl" x1="${pl}" x2="${W - pr}" y1="${y}" y2="${y}"/><text class="ax" x="${pl - 8}" y="${y + 4}" text-anchor="end">${Math.round(v)}${o.unit}</text>`;
+  }
+  for (let i = 0; i <= 4; i++) {
+    const t = t0 + (t1 - t0) * i / 4;
+    g += `<text class="ax" x="${X(t)}" y="${H - 6}" text-anchor="middle">${hhmm(t)}</text>`;
+  }
+  if (o.threshold != null) {
+    const y = Y(o.threshold);
+    g += `<line class="th" x1="${pl}" x2="${W - pr}" y1="${y}" y2="${y}"/><text class="thl" x="${W - pr - 4}" y="${y - 5}" text-anchor="end">threshold ${fmt(o.threshold, 0)}${o.unit}</text>`;
+  }
+  const lines = o.series.map(s => {
+    const p = s.points.map(q => X(q.t).toFixed(1) + ',' + Y(q.v).toFixed(1)).join(' ');
+    const l = s.points[s.points.length - 1];
+    return `<polyline fill="none" stroke="${s.color}" stroke-width="2.3" stroke-linejoin="round" stroke-linecap="round" points="${p}"/>` +
+      (l ? `<circle cx="${X(l.t)}" cy="${Y(l.v)}" r="3.6" fill="${s.color}"/>` : '');
+  }).join('');
+  host.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">${g}${lines}<line class="guide" y1="${pt}" y2="${H - pb}" style="display:none"/></svg><div class="tip" style="display:none"></div>`;
+  const svg = host.querySelector('svg'), tip = host.querySelector('.tip'), guide = host.querySelector('.guide');
+  svg.addEventListener('mouseleave', () => { tip.style.display = 'none'; guide.style.display = 'none'; });
+  svg.addEventListener('mousemove', e => {
+    const r = svg.getBoundingClientRect(), x = (e.clientX - r.left) * (W / r.width);
+    const t = t0 + (x - pl) / (W - pl - pr) * (t1 - t0);
+    let rows = '', bt = null;
+    o.series.forEach(s => {
+      let b = null;
+      s.points.forEach(p => { if (b === null || Math.abs(p.t - t) < Math.abs(b.t - t)) b = p; });
+      if (b) { if (bt === null) bt = b.t; rows += `<div><i style="background:${s.color}"></i>${esc(s.name)} <b>${fmt(b.v)}${o.unit}</b></div>`; }
+    });
+    if (bt === null) return;
+    const px = X(bt) * (r.width / W);
+    guide.setAttribute('x1', X(bt)); guide.setAttribute('x2', X(bt)); guide.style.display = '';
+    tip.innerHTML = `<div class="tt">${hhmm(bt)}</div>${rows}`;
+    tip.style.display = '';
+    tip.style.left = (px > r.width / 2 ? px - tip.offsetWidth - 12 : px + 12) + 'px';
+  });
+}
+function legend(el, items) {
+  $(el).innerHTML = items.map(i => `<span><i style="background:${i.color}"></i>${esc(i.name)}</span>`).join('');
+}
+function renderCharts() {
+  const rooms = data.rooms || [];
+  const mk = key => rooms.map(r => ({name: r.roomId, color: colorOf(r.roomId), points: r.series.map(s => ({t: s.t, v: s[key]}))}));
+  legend('#lg1', mk('avg')); legend('#lg2', mk('hum'));
+  lineChart($('#chT'), {series: mk('avg'), min: 18, max: 34, unit: '°C', threshold: data.threshold});
+  lineChart($('#chH'), {series: mk('hum'), min: 30, max: 70, unit: '%'});
+  renderBloomChart();
+}
+
+function renderAlerts() {
+  const a = data.alerts || [], ref = data.serverTime;
+  $('#alertHint').textContent = a.length ? 'Newest first · readings at or above ' + fmt(data.threshold) + '°C' : 'No alerts so far';
+  $('#alerts').innerHTML = a.length ? a.map(x => `<div class="alertrow ${x.severity === 'critical' ? 'critical' : ''}">
+      <span class="chip ${x.severity === 'critical' ? 'bad' : 'warn'}">${esc(String(x.severity).toUpperCase())}</span>
+      <div class="w"><b>${esc(x.roomId)} · S-${String(x.sensorId).padStart(3, '0')}</b><span>${ago(x.eventTime, ref)} · ${hhmmss(x.eventTime)}</span></div>
+      <div class="tmp" style="color:${x.severity === 'critical' ? '#fca5a5' : '#fcd34d'}">${fmt(x.temperatureC)}°C</div></div>`).join('')
+    : '<div class="empty">Everything is within limits ✓</div>';
+}
+function renderRecent() {
+  const r = data.recent || [], th = data.threshold;
+  $('#recent').innerHTML = r.length ? `<table><thead><tr><th>Time</th><th>Room</th><th>Sensor</th><th>Temp</th><th>Humidity</th><th>Status</th></tr></thead><tbody>` +
+    r.map(x => `<tr><td>${hhmmss(x.eventTime)}</td><td><span class="dotc" style="background:${colorOf(x.roomId)}"></span>${esc(x.roomId)}</td><td>S-${String(x.sensorId).padStart(3, '0')}</td>
+      <td>${fmt(x.temperatureC)}°C</td><td>${fmt(x.humidityPct)}%</td><td><span class="tag ${x.temperatureC >= th ? 'bad' : 'ok'}">${x.temperatureC >= th ? 'ALERT' : 'OK'}</span></td></tr>`).join('') +
+    '</tbody></table>' : '<div class="empty">Waiting for readings…</div>';
+}
+
+function renderBloom() {
+  const b = data.bloom || {}, s = b.state, m = b.metrics || [];
+  if (!s) {
+    $('#bloomTop').innerHTML = '<div class="card empty" style="grid-column:1/-1">The Bloom filter state appears after the first micro-batch.</div>';
+    $('#bStats').innerHTML = ''; $('#bHint').textContent = ''; return;
+  }
+  const fill = Math.min(100, 100 * s.insertedUniqueIds / s.expectedItems);
+  const fppPct = s.estimatedFpp * 100, tgt = s.targetFpp * 100;
+  const exactBytes = s.insertedUniqueIds * 36;           // UUID text, lower bound (no hash-table / JVM overhead)
+  const maxB = Math.max(exactBytes, s.estimatedMemoryBytes, 1);
+  const sumIn = m.reduce((a, x) => a + x.inputUniqueRows, 0), sumC = m.reduce((a, x) => a + x.candidates, 0);
+  const red = sumIn ? 100 * (sumIn - sumC) / sumIn : 0;
+  $('#bloomTop').innerHTML =
+    `<div class="card"><div class="lbl">Capacity used</div><div class="big">${fmt(fill, 2)}<small>%</small></div>
+       <div class="bar ${fill > 80 ? 'warn' : ''}"><i style="width:${fill}%"></i></div>
+       <div class="tiny">${int(s.insertedUniqueIds)} of ${int(s.expectedItems)} IDs</div></div>` +
+    `<div class="card"><div class="lbl">False-positive probability</div><div class="big">${fppPct < 0.001 ? '&lt; 0.001' : fmt(fppPct, 3)}<small>%</small></div>
+       <div class="bar ${fppPct > tgt ? 'warn' : 'green'}"><i style="width:${Math.min(100, 100 * fppPct / tgt)}%"></i></div>
+       <div class="tiny">estimated now · target ${fmt(tgt, 2)}%</div></div>` +
+    `<div class="card"><div class="lbl">Memory</div><div class="big">${kb(s.estimatedMemoryBytes)}</div>
+       <div class="cmp"><span class="cl">Bloom</span><div class="bar"><i style="width:${100 * s.estimatedMemoryBytes / maxB}%"></i></div><span class="cv">${kb(s.estimatedMemoryBytes)}</span></div>
+       <div class="cmp"><span class="cl">Exact keys</span><div class="bar warn"><i style="width:${100 * exactBytes / maxB}%"></i></div><span class="cv">≥ ${kb(exactBytes)}</span></div></div>` +
+    `<div class="card"><div class="lbl">Exact lookups avoided</div><div class="big" style="color:#86efac">${fmt(red, 1)}<small>%</small></div>
+       <div class="bar green"><i style="width:${red}%"></i></div>
+       <div class="tiny">${int(sumIn - sumC)} of ${int(sumIn)} lookups skipped (last ${m.length} batches)</div></div>`;
+  const l = m[m.length - 1];
+  if (l) {
+    $('#bHint').textContent = 'Batch #' + l.batchId + ' · ' + hhmmss(l.processedAt) + ' · false negatives: 0 by construction';
+    const st = (v, t) => `<div class="stat"><b>${v}</b><span>${t}</span></div>`;
+    $('#bStats').innerHTML = st(int(l.inputUniqueRows), 'events in batch') + st(int(l.candidates), 'Bloom candidates') +
+      st(int(l.falsePositives), 'false positives (kept)') + st(int(l.exactDuplicateMatches), 'true duplicates found') +
+      st(fmt(l.observedFalsePositiveRate * 100, 3) + '%', 'observed FPP') + st(fmt(l.processingMs, 0) + ' ms', 'batch processing');
+  }
+}
+function renderBloomChart() {
+  const host = $('#chB'), m = ((data.bloom || {}).metrics || []).slice(-16);
+  legend('#lgB', [{name: 'Without Bloom (every event)', color: '#475f8f'}, {name: 'With Bloom (candidates only)', color: '#38bdf8'}]);
+  if (!m.length) { host.innerHTML = '<div class="empty">Waiting for the first micro-batch…</div>'; return; }
+  const W = Math.max(320, host.clientWidth || 640), H = 230, pl = 44, pr = 8, pt = 10, pb = 26;
+  const mx = Math.max(...m.map(x => x.inputUniqueRows), 1), bw = (W - pl - pr) / m.length;
+  const Y = v => pt + (H - pt - pb) * (1 - v / mx);
+  let g = '';
+  for (let i = 0; i <= 4; i++) { const v = mx * i / 4, y = Y(v); g += `<line class="gl" x1="${pl}" x2="${W - pr}" y1="${y}" y2="${y}"/><text class="ax" x="${pl - 8}" y="${y + 4}" text-anchor="end">${int(v)}</text>`; }
+  m.forEach((x, i) => {
+    const x0 = pl + i * bw + bw * 0.14, w = bw * 0.36;
+    g += `<rect x="${x0}" y="${Y(x.inputUniqueRows)}" width="${w}" height="${H - pb - Y(x.inputUniqueRows)}" rx="3" fill="#475f8f"/>`;
+    g += `<rect x="${x0 + w + 2}" y="${Y(x.candidates)}" width="${w}" height="${Math.max(2, H - pb - Y(x.candidates))}" rx="3" fill="#38bdf8"/>`;
+    if (i % Math.ceil(m.length / 6) === 0) g += `<text class="ax" x="${x0 + w}" y="${H - 6}" text-anchor="middle">#${x.batchId}</text>`;
+  });
+  host.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">${g}</svg>`;
+}
+
+function renderBatch() {
+  const b = data.batch || {}, th = data.threshold;
+  $('#batchMeta').textContent = b.runId ? 'run ' + b.runId + ' · computed ' + ago(b.computedAt, data.serverTime) : 'scheduled job over the stored events (first run pending)';
+  const rs = (b.roomSummary || []).slice().sort((x, y) => x.key < y.key ? -1 : 1);
+  if (!rs.length) { $('#roomSum').innerHTML = '<div class="empty">The scheduled Spark SQL job will populate this panel.</div>'; $('#hourly').innerHTML = ''; return; }
+  const lo = Math.min(15, ...rs.map(x => x.avgTemperatureC) ) - 1, hi = Math.max(th + 2, ...rs.map(x => x.maxTemperatureC));
+  const P = v => Math.max(2, Math.min(100, 100 * (v - lo) / (hi - lo)));
+  $('#roomSum').innerHTML = rs.map(x => `<div class="rb"><span class="nm">${esc(x.key)}</span>
+    <div class="tr"><div class="fl" style="width:${P(x.avgTemperatureC)}%;background:${colorOf(x.key)}"></div><div class="mx" style="left:calc(${P(x.maxTemperatureC)}% - 2px)"></div></div>
+    <span class="vv">${fmt(x.avgTemperatureC)}° avg · ${fmt(x.maxTemperatureC)}° max</span></div>`).join('') +
+    `<div class="tiny" style="margin-top:12px">${rs.map(x => esc(x.key) + ': ' + int(x.readingCount) + ' readings').join(' · ')}</div>` +
+    ((b.hotRooms || []).length ? `<div class="tiny" style="margin-top:6px">Readings above ${fmt(th)}°C: ` +
+      b.hotRooms.slice().sort((x, y) => x.key < y.key ? -1 : 1).map(x => `<b style="color:#fca5a5">${esc(x.key)} ${int(x.alertCount)}</b>`).join(' · ') + '</div>' : '');
+  const hr = b.hourly || [];
+  const hours = [...new Set(hr.map(x => x.hour))].sort().slice(-6), rooms = [...new Set(hr.map(x => x.roomId))].sort();
+  if (!hours.length) { $('#hourly').innerHTML = '<div class="empty">No hourly data yet.</div>'; return; }
+  const cell = (room, h) => {
+    const x = hr.find(y => y.roomId === room && y.hour === h);
+    if (!x) return '<td class="c" style="color:#5b6f94">—</td>';
+    const k = Math.max(0, Math.min(1, (x.avgTemperatureC - 20) / (th - 20)));
+    const col = k > .85 ? '239,68,68' : k > .6 ? '245,158,11' : '56,189,248';
+    return `<td class="c" style="background:rgba(${col},${0.12 + 0.3 * k})">${fmt(x.avgTemperatureC)}°</td>`;
+  };
+  $('#hourly').innerHTML = `<table class="heat"><thead><tr><th>Room</th>${hours.map(h => `<th>${hhmm(h)}</th>`).join('')}</tr></thead><tbody>` +
+    rooms.map(r => `<tr><td><span class="dotc" style="background:${colorOf(r)}"></span>${esc(r)}</td>${hours.map(h => cell(r, h)).join('')}</tr>`).join('') + '</tbody></table>';
+}
+
+/* ---------- demo data (used when the file is opened directly or with ?demo=1) ---------- */
+let demoState = null;
+function demoData() {
+  const now = Date.now(), R = ['LAB-1', 'LAB-2', 'LAB-3', 'LAB-4'];
+  if (!demoState) {
+    demoState = {events: 18240, alerts: 61, batchId: 120, base: {'LAB-1': 23.2, 'LAB-2': 24.6, 'LAB-3': 26.8, 'LAB-4': 22.4}, series: {}, alertList: [], bloom: []};
+    const startMin = Math.floor(now / 60000) - 38;
+    R.forEach((r, ri) => {
+      demoState.series[r] = [];
+      for (let i = 0; i < 38; i++) {
+        const spike = (r === 'LAB-3' && i > 30) ? 0.9 * (i - 30) : 0;
+        demoState.series[r].push({t: (startMin + i) * 60000, avg: demoState.base[r] + Math.sin(i / 4 + ri) * 0.9 + Math.random() * 0.5 + spike,
+          hum: 46 + ri * 3 + Math.cos(i / 5 + ri) * 4 + Math.random() * 1.5, n: 240 + Math.floor(Math.random() * 30)});
+      }
+    });
+    for (let i = 0; i < 16; i++) demoState.bloom.push(demoBatch(now - (16 - i) * 4000));
+  }
+  const S = demoState;
+  S.events += 80 + Math.floor(Math.random() * 6);
+  if (Math.random() < .4) S.alerts++;
+  S.bloom.push(demoBatch(now)); S.bloom = S.bloom.slice(-30);
+  R.forEach(r => {
+    const a = S.series[r], l = a[a.length - 1], nt = Math.floor(now / 60000) * 60000;
+    if (l.t === nt) { l.avg += (Math.random() - .45) * .25; }
+    else { a.push({t: nt, avg: l.avg + (Math.random() - .45) * .6, hum: l.hum + (Math.random() - .5), n: 20}); if (a.length > 40) a.shift(); }
+  });
+  const rooms = R.map(r => {
+    const a = S.series[r], l2 = a.slice(-2), n = l2.reduce((s, x) => s + x.n, 0);
+    return {roomId: r, avgTemperatureC: l2.reduce((s, x) => s + x.avg * x.n, 0) / n, maxTemperatureC: Math.max(...l2.map(x => x.avg)) + 3.4 + (r === 'LAB-3' ? 1.5 : 0),
+      avgHumidityPct: l2.reduce((s, x) => s + x.hum * x.n, 0) / n, readings: n, windowStart: new Date(a[a.length - 1].t).toISOString(),
+      series: a.map(x => ({t: x.t, avg: x.avg, max: x.avg + 3, hum: x.hum, n: x.n}))};
+  });
+  const sev = ['warning', 'warning', 'critical'];
+  const alerts = [];
+  for (let i = 0; i < 9; i++) {
+    const t = 30.2 + Math.random() * 5.3;
+    alerts.push({eventId: 'a' + i, sensorId: 51 + Math.floor(Math.random() * 25), roomId: i % 3 ? 'LAB-3' : 'LAB-2', temperatureC: t, severity: t >= 33 ? 'critical' : 'warning', eventTime: new Date(now - i * 23000 - 4000).toISOString()});
+  }
+  const recent = [];
+  for (let i = 0; i < 12; i++) {
+    const r = R[Math.floor(Math.random() * 4)];
+    recent.push({roomId: r, sensorId: R.indexOf(r) * 25 + 1 + Math.floor(Math.random() * 25), temperatureC: S.base[r] + Math.random() * 6 + (Math.random() < .08 ? 5 : 0), humidityPct: 36 + Math.random() * 30, eventTime: new Date(now - i * 900).toISOString()});
+  }
+  const hours = [0, 1, 2, 3, 4, 5].map(i => new Date(Math.floor(now / 3600000) * 3600000 - (5 - i) * 3600000).toISOString());
+  const hourly = []; R.forEach((r, ri) => hours.forEach((h, hi) => hourly.push({roomId: r, hour: h, readingCount: 3600, avgTemperatureC: S.base[r] + Math.sin(hi + ri) * 1.2 + (r === 'LAB-3' ? hi * .4 : 0), avgHumidityPct: 48})));
+  const ins = S.bloom[S.bloom.length - 1];
+  return {
+    serverTime: new Date(now).toISOString(), threshold: 30,
+    totals: {events: S.events, alerts: S.alerts, windows: 152, batchInsights: 84, alertsLast10m: 7},
+    rate: {eventsPerSecond: 19.6 + Math.random() * .8, lastEventAt: new Date(now - 800).toISOString()},
+    rooms, recent, alerts,
+    bloom: {state: {expectedItems: 1000000, targetFpp: 0.01, insertedUniqueIds: S.events, estimatedMemoryBytes: 1198164, estimatedFpp: Math.pow(1 - Math.exp(-7 * S.events / 9585059), 7)}, metrics: S.bloom},
+    batch: {runId: '2026-12-14T10-05-00Z', computedAt: new Date(now - 95000).toISOString(),
+      roomSummary: R.map(r => ({key: r, readingCount: 4600, avgTemperatureC: S.base[r] + .4, maxTemperatureC: S.base[r] + 8.5 + (r === 'LAB-3' ? 2 : 0), avgHumidityPct: 52})),
+      hotRooms: [{key: 'LAB-2', alertCount: 17, maxTemperatureC: 34.1}, {key: 'LAB-3', alertCount: 44, maxTemperatureC: 34.9}], hourly}
+  };
+}
+function demoBatch(t) {
+  const rows = 95 + Math.floor(Math.random() * 12), c = Math.floor(rows * (0.002 + Math.random() * 0.012));
+  return {batchId: ++demoState.batchId, processedAt: new Date(t).toISOString(), inputUniqueRows: rows, candidates: c, falsePositives: c, exactDuplicateMatches: 0,
+    lookupReductionPercent: 100 * (rows - c) / rows, observedFalsePositiveRate: c / rows, processingMs: 420 + Math.random() * 300};
+}
+</script>
+</body>
+</html>
